@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>湖面星期二 · 完整教学 · 三跳+打云+打鸟</title>
+    <title>湖面星期二 · Lake Tuesday</title>
     <style>
         * {
             margin: 0;
@@ -26,6 +26,7 @@
             border-radius: 56px 56px 40px 40px;
             box-shadow: 0 24px 38px -14px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255,255,245,0.8);
             padding: 20px 20px 24px;
+            position: relative;
         }
         canvas {
             display: block;
@@ -59,32 +60,102 @@
             color: #2d5a77;
         }
         .gentle-log {
-            font-size: 0.75rem;
+            font-size: 0.72rem;
             color: #2c5a6e;
             background: #f0f7facc;
             display: inline-block;
-            padding: 6px 18px;
+            padding: 5px 18px;
             border-radius: 40px;
             margin-top: 8px;
             backdrop-filter: blur(4px);
-            min-height: 2.8rem;
+            font-weight: 500;
+        }
+        .button-group {
+            margin-top: 10px;
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+        .action-btn {
+            background: #eef3f7cc;
+            backdrop-filter: blur(4px);
+            border: none;
+            padding: 5px 16px;
+            border-radius: 60px;
+            font-size: 0.7rem;
+            color: #2d5a77;
+            cursor: pointer;
             font-weight: 500;
             transition: all 0.2s;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.05);
         }
-        .tutorial-btn {
-            background: none;
-            border: none;
-            color: #799eae;
-            font-size: 0.7rem;
-            cursor: pointer;
-            margin-left: 8px;
-            text-decoration: underline;
-            font-weight: 500;
+        .action-btn:hover {
+            background: #e2f0f5;
+            color: #1a4a62;
         }
         footer {
             font-size: 0.6rem;
             color: #8faebb;
             margin-top: 10px;
+        }
+        /* 介绍弹窗 */
+        .intro-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.6);
+            backdrop-filter: blur(3px);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            opacity: 0;
+            visibility: hidden;
+            transition: all 0.2s ease;
+        }
+        .intro-overlay.active {
+            opacity: 1;
+            visibility: visible;
+        }
+        .intro-card {
+            background: #f5fafd;
+            max-width: 450px;
+            width: 85%;
+            padding: 28px 24px;
+            border-radius: 48px;
+            text-align: center;
+            box-shadow: 0 25px 40px rgba(0,0,0,0.3);
+            font-family: 'Times New Roman', Georgia, serif;
+            border: 1px solid #c9dee9;
+            transform: scale(0.95);
+            transition: transform 0.2s ease;
+        }
+        .intro-overlay.active .intro-card {
+            transform: scale(1);
+        }
+        .intro-card p {
+            font-size: 1rem;
+            line-height: 1.65;
+            color: #2e5a6e;
+            margin-bottom: 20px;
+            letter-spacing: 0.3px;
+        }
+        .intro-card .close-intro {
+            background: #cbdde6;
+            border: none;
+            padding: 6px 24px;
+            border-radius: 40px;
+            font-size: 0.8rem;
+            color: #2a495c;
+            cursor: pointer;
+            font-family: system-ui;
+            transition: 0.1s;
+        }
+        .intro-card .close-intro:hover {
+            background: #b8cedb;
         }
     </style>
 </head>
@@ -93,11 +164,33 @@
     <div class="game-container">
         <canvas id="lakeCanvas" width="800" height="500" style="width:100%; height:auto; max-width:800px; aspect-ratio:800/500"></canvas>
         <div class="info">
-            <div class="title">湖面星期二</div>
-            <div class="tagline">✦ 完整教学：三跳 · 打云 · 打鸟 ✦</div>
+            <div class="title">湖面星期二<br><span style="font-size:0.9rem; letter-spacing:1px;">Lake Tuesday</span></div>
+            <div class="tagline">✦ 打水漂 · 云会散 · 鸟会落 · 鱼会惊 ✦</div>
             <div class="gentle-log" id="gentleLog">✨ 拖拽石头，白色虚线预测轨迹 | 打中鱼/鸟/云会有反应</div>
-            <footer>虚线=预测 | <button id="showTutorialBtn" class="tutorial-btn">🎓 观看完整教学</button></footer>
+            <div class="button-group">
+                <button class="action-btn" id="showIntroBtn">📖 游戏介绍</button>
+                <button class="action-btn" id="showTutorialBtn">🎓 完整教学</button>
+            </div>
+            <footer>虚线 = 预测路径</footer>
         </div>
+    </div>
+</div>
+
+<!-- 介绍弹窗 -->
+<div id="introPanel" class="intro-overlay">
+    <div class="intro-card">
+        <p>
+            ✦ 小时候，我们站在湖边，<br>
+            捡一块扁平的石头，侧身，用力一甩——<br>
+            看它在水面跳一下，两下，三下，然后沉入安静。<br>
+            没有记分牌，没有输赢，只有涟漪慢慢散开。<br>
+            这里就是那个下午。<br>
+            一块石头，一片湖，和一段不用说话的时间。<br>
+            你可以拖拽、松开、看虚线飞行。<br>
+            也可以什么都不做，等鸟飞过，等云回来。<br>
+            星期二，适合打水漂。 ✦
+        </p>
+        <button class="close-intro">关上</button>
     </div>
 </div>
 
@@ -390,7 +483,7 @@
                     splashes.push({ x: stoneX+(Math.random()-0.5)*18, y: waterBaseY+6+(Math.random()*14), size: 2+Math.random()*4.5, life: 12+Math.floor(speed/3), vx: (Math.random()-0.5)*1.8, vy: -Math.random()*1.8 });
                 }
                 addDynamicRipple(stoneX, waterBaseY, speed);
-                setLog(`🐟 石头惊动了鱼群！大鱼小鱼四散而逃`);
+                setLog(`🐟 石头惊动了鱼群，它们四散而逃`);
             }
         }
 
@@ -403,7 +496,7 @@
                     b.hit = true;
                     b.hitTimer = 42;
                     b.sinkY = waterBaseY + 3;
-                    setLog(`🕊️ 击中飞鸟！它落入水中，挣扎后重新飞走`);
+                    setLog(`🕊️ 石头碰到了飞鸟，它落入水中，挣扎后飞走了`);
                     for(let f=0;f<Math.floor(8 + speed/3.5);f++) {
                         featherParticles.push({ x: b.x, y: b.y, vx: (Math.random()-0.5)*2.8, vy: -Math.random()*2-1.2, life: 26 });
                     }
@@ -422,7 +515,7 @@
                 if(stoneX > cloudLeft && stoneX < cloudRight && stoneY > cloudTop && stoneY < cloudBottom) {
                     c.active = false;
                     c.recoverProgress = 0;
-                    setLog("☁️ 云被打散，它会慢慢重新聚拢");
+                    setLog("☁️ 云被打散了，它会很慢很慢地重新聚拢");
                     for(let i=0;i<8;i++) {
                         splashes.push({ x: stoneX+(Math.random()-0.5)*18, y: stoneY-6+(Math.random()*14), size: 2+Math.random()*4, life: 16, vx: (Math.random()-0.5)*1.8, vy: -Math.random()*2.2 });
                     }
@@ -455,7 +548,7 @@
         function resetStone() {
             if(stone.active && stone.bounceCount === 3) {
                 perfectCount++;
-                setLog(`🎉 完美三跳！ (${perfectCount}次完美) 湖面因你而变化`);
+                setLog(`🎉 完美三跳！ 湖面记住了这次投掷`);
                 updateHiddenGrowth();
             }
             stone.active = false;
@@ -574,8 +667,8 @@
 
         function updateHiddenGrowth() {
             if(perfectCount >= 6 && egrets < 1) { egrets = 1; setLog("🕊️ 一只白鹭在左岸停下了脚步"); }
-            if(perfectCount >= 9 && egrets < 2) { egrets = 2; setLog("🕊️ 第二只白鹭 · 湖面更安静了"); }
-            if(perfectCount >= 15 && egrets < 3) { egrets = 3; setLog("🕊️ 第三只白鹭 · 像老朋友"); }
+            if(perfectCount >= 9 && egrets < 2) { egrets = 2; setLog("🕊️ 第二只白鹭来了，湖面更安静了"); }
+            if(perfectCount >= 15 && egrets < 3) { egrets = 3; setLog("🕊️ 第三只白鹭，像老朋友一样站在那里"); }
             let targetGlow = Math.min(0.6, perfectCount / 12);
             sunGlow = Math.min(targetGlow, 0.55);
             if(perfectCount >= 12 && rainbowAlpha < 0.01) setLog("🌈 淡淡的彩虹出现在远山");
@@ -629,67 +722,49 @@
             hitCloudObject(stone.x, stone.y);
         }
 
-        // ========== 完整教学：三跳 + 打云 + 打鸟 ==========
+        // 教学 (三步)
         function startTutorial() {
             if(tutorialActive) return;
             tutorialActive = true;
             
-            let step = 0;
-            let phase = 0;  // 0:三跳教学, 1:打云教学, 2:打鸟教学
+            let phase = 0;
             let phaseStartTime = Date.now();
             let demoCloud = null;
             let demoBird = null;
-            let demoStarted = false;
             
-            setLog("🎓 完整教学开始：三跳 → 打云 → 打鸟");
+            setLog("🎓 教学开始：三跳 → 打云 → 打鸟");
             
             function animateTutorial() {
                 if(!tutorialActive) return;
-                
                 let now = Date.now();
                 let timeInPhase = (now - phaseStartTime) / 1000;
                 
-                // 阶段0: 三跳教学
                 if(phase === 0) {
                     drawTutorialThreeBounce(timeInPhase);
                     if(timeInPhase > 5.5) {
                         phase = 1;
                         phaseStartTime = now;
                         setLog("🎓 第二步：用石头打云，云会散开并慢慢恢复");
-                        // 确保有一朵云在合适位置
                         let targetCloud = clouds.find(c => c.active && c.x > 200 && c.x < 600);
                         if(!targetCloud && clouds.length > 0) targetCloud = clouds[0];
-                        if(targetCloud) demoCloud = targetCloud;
-                        else demoCloud = clouds[0];
+                        demoCloud = targetCloud || clouds[0];
                     }
                 }
-                // 阶段1: 打云教学
                 else if(phase === 1) {
-                    if(!demoStarted) {
-                        demoStarted = true;
-                        phaseStartTime = now;
-                    }
                     drawTutorialHitCloud(timeInPhase, demoCloud);
                     if(timeInPhase > 5.0) {
                         phase = 2;
                         phaseStartTime = now;
-                        demoStarted = false;
                         setLog("🎓 第三步：用石头打鸟，鸟会落水挣扎后重新飞走");
-                        // 确保有一只鸟
                         if(birds.length === 0) spawnBird();
                         demoBird = birds[0];
                     }
                 }
-                // 阶段2: 打鸟教学
                 else if(phase === 2) {
-                    if(!demoStarted) {
-                        demoStarted = true;
-                        phaseStartTime = now;
-                    }
                     drawTutorialHitBird(timeInPhase, demoBird);
                     if(timeInPhase > 5.5) {
                         tutorialActive = false;
-                        setLog("✨ 教学完成！现在你可以自由玩耍了 ✨");
+                        setLog("✨ 教学完成，现在你可以自由地打水漂了 ✨");
                     }
                 }
                 
@@ -709,7 +784,6 @@
             for(let f of fishes) drawFish(f);
             for(let b of birds) drawBird(b);
             
-            // 演示飞行轨迹
             let t = Math.min(1, progress / 3.5);
             let startX = 120, startY = 380;
             let vx = 5.2, vy = -4.1;
@@ -730,16 +804,12 @@
                 }
             }
             drawStone(simX, simY);
-            
-            // 画弹跳标记
             for(let m of bounceMarkers) {
                 ctx.fillStyle = "#ffdd99cc";
                 ctx.beginPath(); ctx.arc(m.x, m.y, 10, 0, Math.PI*2); ctx.fill();
                 ctx.fillStyle = "#cc8844"; ctx.font = "bold 20px monospace";
                 ctx.fillText(m.num+"跳", m.x-10, m.y-12);
             }
-            
-            // 教学文字
             ctx.fillStyle = "rgba(0,0,0,0.7)";
             ctx.fillRect(20, H-110, 420, 95);
             ctx.fillStyle = "#fef0cf";
@@ -751,6 +821,7 @@
         }
         
         function drawTutorialHitCloud(timeInPhase, targetCloud) {
+            if(!targetCloud) return;
             let waterY = waterBaseY + Math.sin(Date.now()*0.004)*2.5;
             ctx.fillStyle = "#c2def5";
             ctx.fillRect(0,0,W,waterY-6);
@@ -760,24 +831,18 @@
             for(let f of fishes) drawFish(f);
             for(let b of birds) drawBird(b);
             
-            // 演示石头打云
             let t = Math.min(1, timeInPhase / 2.5);
             let stoneX = 120 + t * (targetCloud.x - 80);
             let stoneY = 380 - t * 60;
             drawStone(stoneX, stoneY);
-            
-            // 画瞄准线和云
             if(t > 0.3 && t < 0.9) {
                 ctx.beginPath(); ctx.moveTo(stoneX, stoneY); ctx.lineTo(targetCloud.x, targetCloud.y-15);
                 ctx.strokeStyle = "#ffaa66"; ctx.lineWidth = 2; ctx.setLineDash([5,5]); ctx.stroke(); ctx.setLineDash([]);
             }
-            
-            // 云被打散效果
             if(t > 0.85) {
                 ctx.fillStyle = "rgba(255,200,150,0.6)";
                 for(let i=0;i<5;i++) ctx.fillRect(targetCloud.x-30+Math.sin(Date.now()*0.02)*8, targetCloud.y-20+Math.random()*40, 8, 8);
             }
-            
             ctx.fillStyle = "rgba(0,0,0,0.7)";
             ctx.fillRect(20, H-110, 420, 95);
             ctx.fillStyle = "#fef0cf";
@@ -785,7 +850,6 @@
             ctx.fillText("☁️ 第二步：打云", 35, H-80);
             ctx.font = "13px monospace";
             ctx.fillText("石头击中云 → 云会散开 → 然后慢慢重新聚拢", 35, H-55);
-            ctx.fillText("下方日志会提示「云被打散」", 35, H-35);
         }
         
         function drawTutorialHitBird(timeInPhase, targetBird) {
@@ -803,24 +867,18 @@
             let stoneX = 120 + t * (targetBird.x - 80);
             let stoneY = 380 - t * 60;
             drawStone(stoneX, stoneY);
-            
-            // 瞄准线
             if(t > 0.3 && t < 0.9) {
                 ctx.beginPath(); ctx.moveTo(stoneX, stoneY); ctx.lineTo(targetBird.x, targetBird.y-5);
                 ctx.strokeStyle = "#ffaa66"; ctx.lineWidth = 2; ctx.setLineDash([5,5]); ctx.stroke(); ctx.setLineDash([]);
             }
-            
-            // 鸟被打中效果
             if(t > 0.85) {
                 ctx.fillStyle = "rgba(200,180,130,0.7)";
                 for(let i=0;i<8;i++) ctx.fillRect(targetBird.x-10+Math.random()*20, targetBird.y-5+Math.random()*15, 4, 4);
-                // 鸟落水
                 let fallY = waterY + 5 + Math.sin(Date.now()*0.03)*3;
                 drawBird({...targetBird, y: fallY, hit: true, hitTimer: 20});
             } else {
                 drawBird(targetBird);
             }
-            
             ctx.fillStyle = "rgba(0,0,0,0.7)";
             ctx.fillRect(20, H-120, 450, 105);
             ctx.fillStyle = "#fef0cf";
@@ -828,7 +886,6 @@
             ctx.fillText("🕊️ 第三步：打鸟", 35, H-90);
             ctx.font = "13px monospace";
             ctx.fillText("石头击中鸟 → 鸟落入水中挣扎 → 然后重新飞走", 35, H-65);
-            ctx.fillText("下方日志会提示「击中飞鸟」", 35, H-45);
         }
 
         // 主绘图
@@ -890,7 +947,20 @@
 
         canvas.addEventListener('mousedown',onStart); window.addEventListener('mousemove',onMove); window.addEventListener('mouseup',onEnd);
         canvas.addEventListener('touchstart',onStart,{passive:false}); window.addEventListener('touchmove',onMove,{passive:false}); window.addEventListener('touchend',onEnd);
+        
+        // 按钮事件
+        document.getElementById('showIntroBtn').addEventListener('click', () => {
+            document.getElementById('introPanel').classList.add('active');
+        });
         document.getElementById('showTutorialBtn').addEventListener('click', startTutorial);
+        document.querySelector('.close-intro').addEventListener('click', () => {
+            document.getElementById('introPanel').classList.remove('active');
+        });
+        document.getElementById('introPanel').addEventListener('click', (e) => {
+            if(e.target === document.getElementById('introPanel')) {
+                document.getElementById('introPanel').classList.remove('active');
+            }
+        });
         
         function animate() {
             if(!tutorialActive) {
