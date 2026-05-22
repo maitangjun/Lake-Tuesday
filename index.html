@@ -1,0 +1,920 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>湖面星期二 · 完整教学 · 三跳+打云+打鸟</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        body {
+            background: #16252c;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Segoe UI', 'Roboto', system-ui, sans-serif;
+            padding: 20px;
+        }
+        .game-container {
+            background: #e2edf2;
+            border-radius: 56px 56px 40px 40px;
+            box-shadow: 0 24px 38px -14px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255,255,245,0.8);
+            padding: 20px 20px 24px;
+        }
+        canvas {
+            display: block;
+            margin: 0 auto;
+            border-radius: 32px;
+            box-shadow: 0 12px 24px rgba(0, 0, 0, 0.2);
+            cursor: grab;
+            background: #b7d4e5;
+        }
+        canvas:active { cursor: grabbing; }
+        .info {
+            text-align: center;
+            margin-top: 16px;
+            max-width: 800px;
+        }
+        .title {
+            font-size: 1.9rem;
+            font-weight: 380;
+            font-family: 'Times New Roman', Georgia, serif;
+            color: #2a495c;
+            text-shadow: 1px 1px 0 #eef5fa;
+        }
+        .tagline {
+            background: #eef3f7cc;
+            backdrop-filter: blur(2px);
+            display: inline-block;
+            padding: 4px 18px;
+            border-radius: 60px;
+            font-size: 0.8rem;
+            margin: 6px 0;
+            color: #2d5a77;
+        }
+        .gentle-log {
+            font-size: 0.75rem;
+            color: #2c5a6e;
+            background: #f0f7facc;
+            display: inline-block;
+            padding: 6px 18px;
+            border-radius: 40px;
+            margin-top: 8px;
+            backdrop-filter: blur(4px);
+            min-height: 2.8rem;
+            font-weight: 500;
+            transition: all 0.2s;
+        }
+        .tutorial-btn {
+            background: none;
+            border: none;
+            color: #799eae;
+            font-size: 0.7rem;
+            cursor: pointer;
+            margin-left: 8px;
+            text-decoration: underline;
+            font-weight: 500;
+        }
+        footer {
+            font-size: 0.6rem;
+            color: #8faebb;
+            margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+<div>
+    <div class="game-container">
+        <canvas id="lakeCanvas" width="800" height="500" style="width:100%; height:auto; max-width:800px; aspect-ratio:800/500"></canvas>
+        <div class="info">
+            <div class="title">湖面星期二</div>
+            <div class="tagline">✦ 完整教学：三跳 · 打云 · 打鸟 ✦</div>
+            <div class="gentle-log" id="gentleLog">✨ 拖拽石头，白色虚线预测轨迹 | 打中鱼/鸟/云会有反应</div>
+            <footer>虚线=预测 | <button id="showTutorialBtn" class="tutorial-btn">🎓 观看完整教学</button></footer>
+        </div>
+    </div>
+</div>
+
+<script>
+    (function(){
+        const canvas = document.getElementById('lakeCanvas');
+        const ctx = canvas.getContext('2d');
+        const W = 800, H = 500;
+        canvas.width = W; canvas.height = H;
+
+        // ----- 石头物理 -----
+        let stone = {
+            x: 120, y: 380, vx: 0, vy: 0,
+            active: false,
+            bounceCount: 0,
+            showBounce: 0,
+            bounceTimer: 0
+        };
+        let waterBaseY = 370;
+        let perfectCount = 0;
+        
+        // 环境成长
+        let egrets = 0;
+        let rainbowAlpha = 0;
+        let petalFall = false;
+        let sunGlow = 0;
+
+        // 动态云系统
+        let clouds = [];
+        function initClouds() {
+            clouds = [];
+            for(let i=0; i<5; i++) {
+                clouds.push({
+                    x: Math.random() * W,
+                    y: 40 + Math.random() * 80,
+                    w: 45 + Math.random() * 40,
+                    h: 25 + Math.random() * 20,
+                    active: true,
+                    recoverProgress: 0,
+                    recoverSpeed: 0.002 + Math.random() * 0.002,
+                    vx: -0.15 - Math.random() * 0.25,
+                });
+            }
+        }
+        
+        function updateClouds() {
+            for(let i=0; i<clouds.length; i++) {
+                let c = clouds[i];
+                if(c.active) {
+                    c.x += c.vx;
+                    if(c.x + c.w/2 < -50) {
+                        c.x = W + 50 + Math.random() * 100;
+                        c.y = 30 + Math.random() * 90;
+                        c.w = 40 + Math.random() * 45;
+                        c.h = 22 + Math.random() * 22;
+                    }
+                } else {
+                    if(c.recoverProgress < 1) {
+                        c.recoverProgress += c.recoverSpeed;
+                        if(c.recoverProgress >= 1) {
+                            c.active = true;
+                            c.recoverProgress = 0;
+                        }
+                    }
+                }
+            }
+            if(clouds.length < 6 && Math.random() < 0.005) {
+                clouds.push({
+                    x: W + 20,
+                    y: 40 + Math.random() * 80,
+                    w: 45 + Math.random() * 40,
+                    h: 25 + Math.random() * 20,
+                    active: true,
+                    recoverProgress: 0,
+                    recoverSpeed: 0.002 + Math.random() * 0.002,
+                    vx: -0.1 - Math.random() * 0.25,
+                });
+            }
+        }
+        
+        function drawCloud(c) {
+            if(!c.active && c.recoverProgress <= 0) return;
+            let progress = c.active ? 1 : c.recoverProgress;
+            let alpha = Math.min(1, progress * 1.2);
+            let wScale = 0.4 + progress * 0.6;
+            let hScale = 0.4 + progress * 0.6;
+            ctx.save();
+            ctx.globalAlpha = alpha * 0.85;
+            ctx.fillStyle = "#fef9e6cc";
+            ctx.shadowBlur = 8;
+            ctx.beginPath(); ctx.ellipse(c.x, c.y, c.w/2 * wScale, c.h/2 * hScale, 0, 0, Math.PI*2); ctx.fill();
+            ctx.beginPath(); ctx.ellipse(c.x - 16*progress, c.y - 4, c.w*0.5 * progress, c.h*0.5 * progress, 0, 0, Math.PI*2); ctx.fill();
+            ctx.beginPath(); ctx.ellipse(c.x + 16*progress, c.y - 2, c.w*0.55 * progress, c.h*0.55 * progress, 0, 0, Math.PI*2); ctx.fill();
+            ctx.restore();
+        }
+
+        // 鱼群
+        let fishes = [];
+        let lastFishSpawn = 0;
+        const FISH_TYPES = [
+            { name: 'carp', size: 14, color: "#e0a878", finColor: "#c8894a", eyeColor: "#ffffff" },
+            { name: 'gold', size: 12, color: "#f5c542", finColor: "#dba12a", eyeColor: "#fff8e0" },
+            { name: 'trout', size: 11, color: "#7fb4c9", finColor: "#5a8ea3", eyeColor: "#ffffff" },
+            { name: 'bass', size: 16, color: "#6b8c5c", finColor: "#4a6a3a", eyeColor: "#d4e6c0" },
+            { name: 'koi', size: 15, color: "#e67a5c", finColor: "#c95a3a", eyeColor: "#ffe0d0" }
+        ];
+        
+        function spawnFish() {
+            if(fishes.length > 10) return;
+            let typeIdx = Math.floor(Math.random() * FISH_TYPES.length);
+            let type = FISH_TYPES[typeIdx];
+            let sizeVariation = 0.8 + Math.random() * 0.7;
+            let finalSize = Math.floor(type.size * sizeVariation);
+            fishes.push({
+                x: -30 + Math.random() * (W + 60),
+                y: waterBaseY + 6 + Math.random() * 32,
+                vx: 0.3 + Math.random() * 0.9,
+                size: finalSize,
+                type: type.name,
+                color: type.color,
+                finColor: type.finColor,
+                eyeColor: type.eyeColor,
+                scared: false,
+                scareTimer: 0,
+                vxScared: 0,
+                vyScared: 0
+            });
+        }
+        
+        function updateFish() {
+            if(Date.now() - lastFishSpawn > 5000 && fishes.length < 8) {
+                lastFishSpawn = Date.now();
+                spawnFish();
+                if(Math.random() < 0.4) setTimeout(() => spawnFish(), 400);
+            }
+            for(let i=0; i<fishes.length; i++) {
+                let f = fishes[i];
+                if(f.scared) {
+                    f.x += f.vxScared;
+                    f.y += f.vyScared;
+                    f.scareTimer--;
+                    if(f.x > W+60 || f.x < -60 || f.scareTimer <= 0) {
+                        fishes.splice(i,1);
+                        i--;
+                    }
+                } else {
+                    f.x += f.vx;
+                    if(f.x > W+50) f.x = -50;
+                    if(f.x < -50) f.x = W+50;
+                    f.y += Math.sin(Date.now() * 0.003 + f.x * 0.02) * 0.4;
+                    f.y = Math.min(waterBaseY + 38, Math.max(waterBaseY + 4, f.y));
+                }
+            }
+        }
+        
+        function drawFish(f) {
+            if(f.scared && f.scareTimer < 30 && f.scareTimer % 5 < 2) return;
+            ctx.save();
+            ctx.shadowBlur = 2;
+            ctx.shadowColor = "rgba(0,0,0,0.15)";
+            ctx.globalAlpha = 0.85;
+            ctx.fillStyle = f.color;
+            ctx.beginPath();
+            ctx.moveTo(f.x, f.y);
+            let len = f.size;
+            ctx.quadraticCurveTo(f.x + len*0.7, f.y - len*0.28, f.x + len*1.2, f.y);
+            ctx.quadraticCurveTo(f.x + len*0.7, f.y + len*0.28, f.x, f.y);
+            ctx.fill();
+            ctx.fillStyle = f.finColor;
+            ctx.beginPath();
+            ctx.moveTo(f.x + len*0.3, f.y - len*0.22);
+            ctx.quadraticCurveTo(f.x + len*0.6, f.y - len*0.35, f.x + len*0.9, f.y - len*0.18);
+            ctx.fill();
+            ctx.fillStyle = f.eyeColor;
+            ctx.beginPath();
+            ctx.arc(f.x + len*0.75, f.y - len*0.12, len*0.12, 0, Math.PI*2);
+            ctx.fill();
+            ctx.fillStyle = "#1a1a2e";
+            ctx.beginPath();
+            ctx.arc(f.x + len*0.78, f.y - len*0.14, len*0.05, 0, Math.PI*2);
+            ctx.fill();
+            ctx.fillStyle = "#ffffff66";
+            ctx.beginPath();
+            ctx.ellipse(f.x + len*0.4, f.y - len*0.05, len*0.1, len*0.06, 0, 0, Math.PI*2);
+            ctx.fill();
+            ctx.restore();
+        }
+
+        // 鸟群
+        let birds = [];
+        let lastBirdSpawn = 0;
+        let featherParticles = [];
+        const BIRD_TYPES = ['crow', 'dove', 'sparrow'];
+        
+        function spawnBird() {
+            if(birds.length > 5) return;
+            let type = BIRD_TYPES[Math.floor(Math.random() * BIRD_TYPES.length)];
+            let scale = 1.0;
+            let color1 = "#4f6f78", color2 = "#3b5a64";
+            if(type === 'dove') { scale = 1.2; color1 = "#b5c4c9"; color2 = "#9aaeb5"; }
+            if(type === 'sparrow') { scale = 0.85; color1 = "#8b7a6b"; color2 = "#6b5d4f"; }
+            birds.push({ 
+                x: W+25, y: 45+Math.random()*120, 
+                vx: -0.8 - Math.random()*0.8, 
+                wave: Math.random()*Math.PI*2, 
+                type, sizeScale: scale, wingPhase: Math.random()*Math.PI,
+                hit: false, hitTimer: 0, sinkY: 0, escapeTimer: 0,
+                color1, color2
+            });
+        }
+        
+        function updateBirds() {
+            if(Date.now() - lastBirdSpawn > 12000 && birds.length < 4) { 
+                lastBirdSpawn = Date.now(); 
+                if(Math.random() < 0.7) spawnBird(); 
+                if(Math.random() < 0.3) setTimeout(() => spawnBird(), 400);
+            }
+            for(let i=0; i<birds.length; i++) {
+                let b = birds[i];
+                if(b.hit) {
+                    if(b.hitTimer > 0) {
+                        b.hitTimer--;
+                        b.x += b.vx * 0.2;
+                        b.y = b.sinkY + Math.sin(Date.now()*0.025) * 3;
+                        if(b.hitTimer <= 0) {
+                            b.escapeTimer = 110;
+                            b.vx = -1.3 - Math.random()*0.5;
+                        }
+                    } else {
+                        b.x += b.vx;
+                        b.y = waterBaseY + 2 + Math.sin(Date.now()*0.06)*1.2;
+                        b.escapeTimer--;
+                        if(b.x < -60 || b.escapeTimer <= 0) {
+                            birds.splice(i,1);
+                            i--;
+                        }
+                    }
+                } else {
+                    b.x += b.vx;
+                    b.wave += 0.045;
+                    b.y += Math.sin(b.wave) * 0.4;
+                    if(b.x < -70) birds.splice(i,1), i--;
+                }
+            }
+            for(let i=0; i<featherParticles.length; i++) {
+                let f = featherParticles[i];
+                f.x += f.vx; f.y += f.vy; f.vy += 0.08; f.life--;
+                if(f.life <= 0) featherParticles.splice(i,1), i--;
+            }
+        }
+        
+        function drawBird(b) {
+            ctx.save(); ctx.shadowBlur = 0;
+            let wing = Math.sin(Date.now() * 0.012 + b.wingPhase) * 0.6;
+            let yOffset = b.hit && b.hitTimer > 0 ? Math.sin(Date.now()*0.025)*2 : 0;
+            ctx.fillStyle = b.color1;
+            ctx.beginPath(); ctx.ellipse(b.x, b.y + yOffset, 7*b.sizeScale, 4*b.sizeScale, 0, 0, Math.PI*2); ctx.fill();
+            ctx.fillStyle = b.color2;
+            ctx.beginPath(); ctx.moveTo(b.x-3.5*b.sizeScale, b.y-1*b.sizeScale + yOffset);
+            ctx.quadraticCurveTo(b.x-7*b.sizeScale+wing*2, b.y-7*b.sizeScale + yOffset, b.x-11*b.sizeScale, b.y-2*b.sizeScale + yOffset);
+            ctx.quadraticCurveTo(b.x-6*b.sizeScale, b.y-1.5*b.sizeScale + yOffset, b.x-3.5*b.sizeScale, b.y-1*b.sizeScale + yOffset); ctx.fill();
+            ctx.beginPath(); ctx.moveTo(b.x+2.5*b.sizeScale, b.y-1*b.sizeScale + yOffset);
+            ctx.quadraticCurveTo(b.x+7*b.sizeScale-wing, b.y-6.5*b.sizeScale + yOffset, b.x+10*b.sizeScale, b.y-2*b.sizeScale + yOffset);
+            ctx.quadraticCurveTo(b.x+5*b.sizeScale, b.y-1.5*b.sizeScale + yOffset, b.x+2.5*b.sizeScale, b.y-1*b.sizeScale + yOffset); ctx.fill();
+            ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(b.x+2.5*b.sizeScale, b.y-1.3*b.sizeScale + yOffset, 1.2*b.sizeScale, 0, Math.PI*2); ctx.fill();
+            ctx.fillStyle = "#111"; ctx.beginPath(); ctx.arc(b.x+2.8*b.sizeScale, b.y-1.5*b.sizeScale + yOffset, 0.6*b.sizeScale, 0, Math.PI*2); ctx.fill();
+            ctx.restore();
+        }
+
+        // 互动反馈
+        function hitFishGroup(stoneX, stoneY, speed) {
+            let anyHit = false;
+            for(let i=0;i<fishes.length;i++) {
+                let f = fishes[i];
+                if(f.scared) continue;
+                let dist = Math.hypot(stoneX - f.x, stoneY - f.y);
+                if(dist < 55) {
+                    f.scared = true;
+                    f.scareTimer = 60;
+                    let angle = Math.atan2(f.y - stoneY, f.x - stoneX);
+                    let power = Math.min(2.8, speed / 5.5);
+                    f.vxScared = Math.cos(angle) * (1.6 + power * 2.0) + (Math.random()-0.5)*1.2;
+                    f.vyScared = Math.sin(angle) * (1.2 + power * 1.5) - 0.8 + Math.random()*1.0;
+                    anyHit = true;
+                }
+            }
+            if(anyHit) {
+                let splashCount = Math.floor(6 + speed/3);
+                for(let s=0;s<splashCount;s++) {
+                    splashes.push({ x: stoneX+(Math.random()-0.5)*18, y: waterBaseY+6+(Math.random()*14), size: 2+Math.random()*4.5, life: 12+Math.floor(speed/3), vx: (Math.random()-0.5)*1.8, vy: -Math.random()*1.8 });
+                }
+                addDynamicRipple(stoneX, waterBaseY, speed);
+                setLog(`🐟 石头惊动了鱼群！大鱼小鱼四散而逃`);
+            }
+        }
+
+        function hitBirdSingle(stoneX, stoneY, speed) {
+            for(let i=0;i<birds.length;i++) {
+                let b = birds[i];
+                if(b.hit) continue;
+                let dist = Math.hypot(stoneX - b.x, stoneY - b.y);
+                if(dist < 35) {
+                    b.hit = true;
+                    b.hitTimer = 42;
+                    b.sinkY = waterBaseY + 3;
+                    setLog(`🕊️ 击中飞鸟！它落入水中，挣扎后重新飞走`);
+                    for(let f=0;f<Math.floor(8 + speed/3.5);f++) {
+                        featherParticles.push({ x: b.x, y: b.y, vx: (Math.random()-0.5)*2.8, vy: -Math.random()*2-1.2, life: 26 });
+                    }
+                    addDynamicSplash(stoneX, waterBaseY, speed, false);
+                    addDynamicRipple(stoneX, waterBaseY, speed);
+                    break;
+                }
+            }
+        }
+
+        function hitCloudObject(stoneX, stoneY) {
+            for(let c of clouds) {
+                if(!c.active) continue;
+                let cloudLeft = c.x - c.w/2 - 10, cloudRight = c.x + c.w/2 + 10;
+                let cloudTop = c.y - c.h/2 - 8, cloudBottom = c.y + c.h/2 + 8;
+                if(stoneX > cloudLeft && stoneX < cloudRight && stoneY > cloudTop && stoneY < cloudBottom) {
+                    c.active = false;
+                    c.recoverProgress = 0;
+                    setLog("☁️ 云被打散，它会慢慢重新聚拢");
+                    for(let i=0;i<8;i++) {
+                        splashes.push({ x: stoneX+(Math.random()-0.5)*18, y: stoneY-6+(Math.random()*14), size: 2+Math.random()*4, life: 16, vx: (Math.random()-0.5)*1.8, vy: -Math.random()*2.2 });
+                    }
+                    break;
+                }
+            }
+        }
+
+        // 物理特效
+        let ripples = [], splashes = [];
+        let leaf = { x: Math.random() * W, y: waterBaseY - 12, size: 6 };
+        let dragging = false;
+        let powerLine = { active: false, fromX:0, fromY:0, toX:0, toY:0 };
+        let predictedPath = [];
+        let tutorialActive = false;
+        
+        function drawStone(x, y) {
+            ctx.shadowBlur = 4;
+            ctx.shadowColor = "rgba(0,0,0,0.2)";
+            let grad = ctx.createRadialGradient(x-2, y-2, 2, x, y, 7);
+            grad.addColorStop(0, "#6c5e4f");
+            grad.addColorStop(1, "#4a3e32");
+            ctx.fillStyle = grad;
+            ctx.beginPath(); ctx.ellipse(x, y, 7, 6, 0, 0, Math.PI*2); ctx.fill();
+            ctx.fillStyle = "#a1907a";
+            ctx.beginPath(); ctx.ellipse(x-1.5, y-1, 2, 1.5, 0, 0, Math.PI*2); ctx.fill();
+            ctx.shadowBlur = 0;
+        }
+
+        function resetStone() {
+            if(stone.active && stone.bounceCount === 3) {
+                perfectCount++;
+                setLog(`🎉 完美三跳！ (${perfectCount}次完美) 湖面因你而变化`);
+                updateHiddenGrowth();
+            }
+            stone.active = false;
+            stone.x = 120; stone.y = 380;
+            stone.vx = 0; stone.vy = 0;
+            stone.bounceCount = 0;
+            stone.showBounce = 0;
+            powerLine.active = false;
+            dragging = false;
+            predictedPath = [];
+        }
+
+        function shootStone(endX, endY) {
+            if(stone.active) return;
+            let dx = stone.x - endX, dy = stone.y - endY;
+            let power = Math.min(Math.hypot(dx, dy), 18);
+            if(power < 0.8) return;
+            let angle = Math.atan2(dy, dx);
+            let speed = power * 1.25;
+            stone.vx = Math.cos(angle) * speed;
+            stone.vy = Math.sin(angle) * speed;
+            stone.active = true;
+            stone.bounceCount = 0;
+            stone.showBounce = 0;
+            stone.vx += (Math.random()-0.5)*0.5;
+            stone.vy += (Math.random()-0.5)*0.4;
+            powerLine.active = false;
+            dragging = false;
+            predictedPath = [];
+        }
+
+        function updatePhysics() {
+            if (!stone.active) return;
+            const GRAVITY = 0.33;
+            stone.vy += GRAVITY;
+            stone.x += stone.vx; stone.y += stone.vy;
+            stone.vx *= 0.998;
+            let currentWaterY = waterBaseY + Math.sin(Date.now() * 0.004) * 2.5;
+            const stoneRadius = 6;
+            if (stone.x > W+50 || stone.x < -50 || stone.y > H+50) { resetStone(); return; }
+            let prevY = stone.y - stone.vy;
+            if (prevY+stoneRadius < currentWaterY && stone.y+stoneRadius >= currentWaterY && stone.vy>0) {
+                let speed = Math.hypot(stone.vx, stone.vy);
+                let angleToWater = Math.abs(Math.atan2(stone.vy, stone.vx));
+                let canBounce = (angleToWater>0.25 && angleToWater<1.35 && speed>2.2);
+                if(canBounce && stone.bounceCount<3) {
+                    stone.bounceCount++;
+                    stone.showBounce = stone.bounceCount;
+                    stone.bounceTimer = 30;
+                    addDynamicRipple(stone.x, currentWaterY, speed);
+                    addDynamicSplash(stone.x, currentWaterY, speed, true);
+                    let loss = 0.62;
+                    stone.vy = -Math.abs(stone.vy)*loss;
+                    stone.vx = stone.vx*0.92;
+                    stone.y = currentWaterY-stoneRadius-1;
+                    stone.vx += (Math.random()-0.5)*0.7;
+                } else { resetStone(); return; }
+            }
+            if(stone.bounceCount>=3 && stone.y+6>=currentWaterY && stone.vy>0.1) { resetStone(); return; }
+        }
+
+        function addDynamicRipple(x, y, impactSpeed) {
+            let strength = Math.min(1.2, impactSpeed / 10);
+            let radius = 5 + strength * 16;
+            let alpha = 0.45 + strength * 0.3;
+            let life = 20 + Math.floor(strength * 26);
+            ripples.push({ x, y, radius: radius * 0.5, maxRadius: radius, alpha: alpha, life: life });
+        }
+        
+        function addDynamicSplash(x, y, impactSpeed, isBounce) {
+            let strength = Math.min(1.2, impactSpeed / 10);
+            let count = isBounce ? Math.floor(2 + strength * 5) : Math.floor(5 + strength * 10);
+            let baseSize = 1.5 + strength * 3.5;
+            for(let i=0;i<count;i++) {
+                let angle = Math.random() * Math.PI * 2;
+                let speedX = Math.cos(angle) * (0.8 + strength * 3.8) * (Math.random() * 0.8 + 0.5);
+                let speedY = -Math.random() * (1.5 + strength * 4.8) - 0.8;
+                splashes.push({
+                    x: x + (Math.random() - 0.5) * 16,
+                    y: y + (Math.random() - 0.5) * 10,
+                    size: baseSize + Math.random() * 4,
+                    life: 10 + Math.floor(strength * 16),
+                    vx: speedX,
+                    vy: speedY
+                });
+            }
+        }
+
+        function updateEffects() {
+            for(let i=0;i<ripples.length;i++) {
+                let r = ripples[i];
+                r.radius += (r.maxRadius - r.radius) * 0.12;
+                r.alpha -= 0.022;
+                r.life--;
+                if(r.life <= 0 || r.alpha <= 0) ripples.splice(i,1), i--;
+            }
+            for(let i=0;i<splashes.length;i++) {
+                let s = splashes[i];
+                s.x += s.vx; s.y += s.vy; s.vy += 0.1;
+                s.life--;
+                if(s.life <= 0) splashes.splice(i,1), i--;
+            }
+            if(stone.bounceTimer>0) { stone.bounceTimer--; if(stone.bounceTimer<=0) stone.showBounce=0; }
+        }
+
+        function updateLeaf() { 
+            leaf.x -= 0.45; 
+            if(leaf.x < -30) { leaf.x = W+20; leaf.y = waterBaseY-12+Math.random()*38; } 
+            if(stone.active && Math.hypot(stone.x-leaf.x, stone.y-leaf.y)<20) { 
+                stone.vx += (Math.random()-0.5)*1.0; 
+                stone.vy += (Math.random()-0.5)*0.7; 
+                leaf.x -= 18; 
+                addDynamicRipple(stone.x, stone.y, Math.hypot(stone.vx, stone.vy)); 
+            } 
+        }
+
+        function updateHiddenGrowth() {
+            if(perfectCount >= 6 && egrets < 1) { egrets = 1; setLog("🕊️ 一只白鹭在左岸停下了脚步"); }
+            if(perfectCount >= 9 && egrets < 2) { egrets = 2; setLog("🕊️ 第二只白鹭 · 湖面更安静了"); }
+            if(perfectCount >= 15 && egrets < 3) { egrets = 3; setLog("🕊️ 第三只白鹭 · 像老朋友"); }
+            let targetGlow = Math.min(0.6, perfectCount / 12);
+            sunGlow = Math.min(targetGlow, 0.55);
+            if(perfectCount >= 12 && rainbowAlpha < 0.01) setLog("🌈 淡淡的彩虹出现在远山");
+            if(perfectCount >= 12) rainbowAlpha = Math.min(0.35, 0.2 + (perfectCount-12)/25);
+            else rainbowAlpha = 0;
+            petalFall = (perfectCount >= 9);
+        }
+
+        function drawEgret(x,y) {
+            ctx.fillStyle = "#eef4f0"; ctx.beginPath(); ctx.ellipse(x,y,5,4,0,0,Math.PI*2); ctx.fill();
+            ctx.fillStyle = "#cfdfd8"; ctx.beginPath(); ctx.moveTo(x+4,y-1); ctx.lineTo(x+10,y-5); ctx.lineTo(x+8,y); ctx.fill();
+            ctx.fillStyle = "#e0eae5"; ctx.beginPath(); ctx.moveTo(x-3,y-3); ctx.quadraticCurveTo(x-7,y-8,x-11,y-4); ctx.fill();
+            ctx.fillStyle = "#00000066"; ctx.beginPath(); ctx.arc(x+1.5,y-1,0.8,0,Math.PI*2); ctx.fill();
+        }
+
+        function computePredictedPath(fromX, fromY, powerDirX, powerDirY) {
+            let dx = fromX - powerDirX, dy = fromY - powerDirY;
+            let power = Math.min(Math.hypot(dx, dy), 18);
+            if(power < 0.8) return [];
+            let angle = Math.atan2(dy, dx);
+            let speed = power * 1.25;
+            let vx = Math.cos(angle) * speed, vy = Math.sin(angle) * speed;
+            let simX=fromX, simY=fromY, simVx=vx, simVy=vy, simBounce=0, points=[];
+            const GRAVITY=0.33, stoneRadius=6;
+            for(let step=0; step<350; step++) {
+                simVy+=GRAVITY; simX+=simVx; simY+=simVy; simVx*=0.998;
+                let waterY = waterBaseY + Math.sin(Date.now()*0.004)*2.5;
+                let prevY = simY - simVy;
+                if(prevY+stoneRadius < waterY && simY+stoneRadius>=waterY && simVy>0) {
+                    let speedHit = Math.hypot(simVx,simVy);
+                    let angleOk = Math.abs(Math.atan2(simVy,simVx))>0.25 && Math.abs(Math.atan2(simVy,simVx))<1.35;
+                    if(angleOk && speedHit>2.2 && simBounce<3) {
+                        simBounce++;
+                        points.push({x:simX, y:waterY-4, isBounce:true, bounceNum:simBounce});
+                        simVy = -Math.abs(simVy)*0.62;
+                        simVx = simVx*0.92;
+                        simY = waterY-stoneRadius-1;
+                    } else break;
+                }
+                if(step%4===0) points.push({x:simX, y:simY, isBounce:false});
+                if(simY>H+40) break;
+            }
+            return points;
+        }
+
+        function checkStoneHitWorld() {
+            if(!stone.active) return;
+            let speed = Math.hypot(stone.vx, stone.vy);
+            hitBirdSingle(stone.x, stone.y, speed);
+            hitFishGroup(stone.x, stone.y, speed);
+            hitCloudObject(stone.x, stone.y);
+        }
+
+        // ========== 完整教学：三跳 + 打云 + 打鸟 ==========
+        function startTutorial() {
+            if(tutorialActive) return;
+            tutorialActive = true;
+            
+            let step = 0;
+            let phase = 0;  // 0:三跳教学, 1:打云教学, 2:打鸟教学
+            let phaseStartTime = Date.now();
+            let demoCloud = null;
+            let demoBird = null;
+            let demoStarted = false;
+            
+            setLog("🎓 完整教学开始：三跳 → 打云 → 打鸟");
+            
+            function animateTutorial() {
+                if(!tutorialActive) return;
+                
+                let now = Date.now();
+                let timeInPhase = (now - phaseStartTime) / 1000;
+                
+                // 阶段0: 三跳教学
+                if(phase === 0) {
+                    drawTutorialThreeBounce(timeInPhase);
+                    if(timeInPhase > 5.5) {
+                        phase = 1;
+                        phaseStartTime = now;
+                        setLog("🎓 第二步：用石头打云，云会散开并慢慢恢复");
+                        // 确保有一朵云在合适位置
+                        let targetCloud = clouds.find(c => c.active && c.x > 200 && c.x < 600);
+                        if(!targetCloud && clouds.length > 0) targetCloud = clouds[0];
+                        if(targetCloud) demoCloud = targetCloud;
+                        else demoCloud = clouds[0];
+                    }
+                }
+                // 阶段1: 打云教学
+                else if(phase === 1) {
+                    if(!demoStarted) {
+                        demoStarted = true;
+                        phaseStartTime = now;
+                    }
+                    drawTutorialHitCloud(timeInPhase, demoCloud);
+                    if(timeInPhase > 5.0) {
+                        phase = 2;
+                        phaseStartTime = now;
+                        demoStarted = false;
+                        setLog("🎓 第三步：用石头打鸟，鸟会落水挣扎后重新飞走");
+                        // 确保有一只鸟
+                        if(birds.length === 0) spawnBird();
+                        demoBird = birds[0];
+                    }
+                }
+                // 阶段2: 打鸟教学
+                else if(phase === 2) {
+                    if(!demoStarted) {
+                        demoStarted = true;
+                        phaseStartTime = now;
+                    }
+                    drawTutorialHitBird(timeInPhase, demoBird);
+                    if(timeInPhase > 5.5) {
+                        tutorialActive = false;
+                        setLog("✨ 教学完成！现在你可以自由玩耍了 ✨");
+                    }
+                }
+                
+                if(tutorialActive) requestAnimationFrame(animateTutorial);
+            }
+            
+            animateTutorial();
+        }
+        
+        function drawTutorialThreeBounce(progress) {
+            let waterY = waterBaseY + Math.sin(Date.now()*0.004)*2.5;
+            ctx.fillStyle = "#c2def5";
+            ctx.fillRect(0,0,W,waterY-6);
+            ctx.fillStyle = "#3f87aa";
+            ctx.fillRect(0,waterY-3,W,H-waterY+8);
+            for(let c of clouds) drawCloud(c);
+            for(let f of fishes) drawFish(f);
+            for(let b of birds) drawBird(b);
+            
+            // 演示飞行轨迹
+            let t = Math.min(1, progress / 3.5);
+            let startX = 120, startY = 380;
+            let vx = 5.2, vy = -4.1;
+            let simX = startX, simY = startY;
+            let steps = Math.floor(t * 70);
+            let sVx = vx, sVy = vy;
+            let bounceMarkers = [];
+            for(let i=0;i<steps;i++) {
+                sVy += 0.33;
+                simX += sVx;
+                simY += sVy;
+                sVx *= 0.998;
+                let currWaterY = waterBaseY + Math.sin(Date.now()*0.004)*2.5;
+                if(Math.abs(simY - currWaterY) < 8 && i>5) {
+                    bounceMarkers.push({x:simX, y:currWaterY-8, num: bounceMarkers.length+1});
+                    sVy = -Math.abs(sVy)*0.62;
+                    sVx = sVx*0.92;
+                }
+            }
+            drawStone(simX, simY);
+            
+            // 画弹跳标记
+            for(let m of bounceMarkers) {
+                ctx.fillStyle = "#ffdd99cc";
+                ctx.beginPath(); ctx.arc(m.x, m.y, 10, 0, Math.PI*2); ctx.fill();
+                ctx.fillStyle = "#cc8844"; ctx.font = "bold 20px monospace";
+                ctx.fillText(m.num+"跳", m.x-10, m.y-12);
+            }
+            
+            // 教学文字
+            ctx.fillStyle = "rgba(0,0,0,0.7)";
+            ctx.fillRect(20, H-110, 420, 95);
+            ctx.fillStyle = "#fef0cf";
+            ctx.font = "bold 16px 'Segoe UI'";
+            ctx.fillText("📖 第一步：完美三跳", 35, H-80);
+            ctx.font = "13px monospace";
+            ctx.fillText("角度约35° + 中等偏大的力度", 35, H-55);
+            ctx.fillText("虚线预测会显示① ② ③ 三个弹跳点", 35, H-35);
+        }
+        
+        function drawTutorialHitCloud(timeInPhase, targetCloud) {
+            let waterY = waterBaseY + Math.sin(Date.now()*0.004)*2.5;
+            ctx.fillStyle = "#c2def5";
+            ctx.fillRect(0,0,W,waterY-6);
+            ctx.fillStyle = "#3f87aa";
+            ctx.fillRect(0,waterY-3,W,H-waterY+8);
+            for(let c of clouds) drawCloud(c);
+            for(let f of fishes) drawFish(f);
+            for(let b of birds) drawBird(b);
+            
+            // 演示石头打云
+            let t = Math.min(1, timeInPhase / 2.5);
+            let stoneX = 120 + t * (targetCloud.x - 80);
+            let stoneY = 380 - t * 60;
+            drawStone(stoneX, stoneY);
+            
+            // 画瞄准线和云
+            if(t > 0.3 && t < 0.9) {
+                ctx.beginPath(); ctx.moveTo(stoneX, stoneY); ctx.lineTo(targetCloud.x, targetCloud.y-15);
+                ctx.strokeStyle = "#ffaa66"; ctx.lineWidth = 2; ctx.setLineDash([5,5]); ctx.stroke(); ctx.setLineDash([]);
+            }
+            
+            // 云被打散效果
+            if(t > 0.85) {
+                ctx.fillStyle = "rgba(255,200,150,0.6)";
+                for(let i=0;i<5;i++) ctx.fillRect(targetCloud.x-30+Math.sin(Date.now()*0.02)*8, targetCloud.y-20+Math.random()*40, 8, 8);
+            }
+            
+            ctx.fillStyle = "rgba(0,0,0,0.7)";
+            ctx.fillRect(20, H-110, 420, 95);
+            ctx.fillStyle = "#fef0cf";
+            ctx.font = "bold 16px 'Segoe UI'";
+            ctx.fillText("☁️ 第二步：打云", 35, H-80);
+            ctx.font = "13px monospace";
+            ctx.fillText("石头击中云 → 云会散开 → 然后慢慢重新聚拢", 35, H-55);
+            ctx.fillText("下方日志会提示「云被打散」", 35, H-35);
+        }
+        
+        function drawTutorialHitBird(timeInPhase, targetBird) {
+            if(!targetBird) return;
+            let waterY = waterBaseY + Math.sin(Date.now()*0.004)*2.5;
+            ctx.fillStyle = "#c2def5";
+            ctx.fillRect(0,0,W,waterY-6);
+            ctx.fillStyle = "#3f87aa";
+            ctx.fillRect(0,waterY-3,W,H-waterY+8);
+            for(let c of clouds) drawCloud(c);
+            for(let f of fishes) drawFish(f);
+            for(let b of birds) drawBird(b);
+            
+            let t = Math.min(1, timeInPhase / 2.8);
+            let stoneX = 120 + t * (targetBird.x - 80);
+            let stoneY = 380 - t * 60;
+            drawStone(stoneX, stoneY);
+            
+            // 瞄准线
+            if(t > 0.3 && t < 0.9) {
+                ctx.beginPath(); ctx.moveTo(stoneX, stoneY); ctx.lineTo(targetBird.x, targetBird.y-5);
+                ctx.strokeStyle = "#ffaa66"; ctx.lineWidth = 2; ctx.setLineDash([5,5]); ctx.stroke(); ctx.setLineDash([]);
+            }
+            
+            // 鸟被打中效果
+            if(t > 0.85) {
+                ctx.fillStyle = "rgba(200,180,130,0.7)";
+                for(let i=0;i<8;i++) ctx.fillRect(targetBird.x-10+Math.random()*20, targetBird.y-5+Math.random()*15, 4, 4);
+                // 鸟落水
+                let fallY = waterY + 5 + Math.sin(Date.now()*0.03)*3;
+                drawBird({...targetBird, y: fallY, hit: true, hitTimer: 20});
+            } else {
+                drawBird(targetBird);
+            }
+            
+            ctx.fillStyle = "rgba(0,0,0,0.7)";
+            ctx.fillRect(20, H-120, 450, 105);
+            ctx.fillStyle = "#fef0cf";
+            ctx.font = "bold 16px 'Segoe UI'";
+            ctx.fillText("🕊️ 第三步：打鸟", 35, H-90);
+            ctx.font = "13px monospace";
+            ctx.fillText("石头击中鸟 → 鸟落入水中挣扎 → 然后重新飞走", 35, H-65);
+            ctx.fillText("下方日志会提示「击中飞鸟」", 35, H-45);
+        }
+
+        // 主绘图
+        function draw() {
+            if(tutorialActive) return;
+            let waterY = waterBaseY + Math.sin(Date.now()*0.004)*2.5;
+            let gradSky = ctx.createLinearGradient(0,0,0,waterY-18);
+            gradSky.addColorStop(0,"#c2def5"); gradSky.addColorStop(0.5,"#f0e6d8");
+            ctx.fillStyle = gradSky; ctx.fillRect(0,0,W,waterY-6);
+            ctx.fillStyle = "#aacbdbaa";
+            ctx.beginPath(); ctx.moveTo(0,waterY-42); ctx.bezierCurveTo(180,waterY-68,440,waterY-74,640,waterY-46); ctx.lineTo(W,waterY-32); ctx.lineTo(W,waterY-12); ctx.lineTo(0,waterY-12); ctx.fill();
+            if(rainbowAlpha>0) {
+                ctx.save(); ctx.globalAlpha=rainbowAlpha;
+                for(let r=0;r<3;r++) { ctx.beginPath(); ctx.arc(380, waterY-35, 55+r*6, 0.1, Math.PI-0.1, false); ctx.strokeStyle = `hsl(${30+r*20}, 80%, 65%)`; ctx.lineWidth = 3; ctx.stroke(); }
+                ctx.restore();
+            }
+            let gradWater = ctx.createLinearGradient(0,waterY-8,0,H);
+            gradWater.addColorStop(0,"#83c2e0"); gradWater.addColorStop(1,"#3f87aa");
+            ctx.fillStyle = gradWater; ctx.fillRect(0,waterY-3,W,H-waterY+8);
+            if(sunGlow>0) { ctx.fillStyle = `rgba(255,240,180,${sunGlow*0.3})`; for(let i=0;i<12;i++) ctx.fillRect(70+i*60, waterY+5+Math.sin(i)*3, 25, 8); }
+            for(let i=0;i<16;i++) { ctx.beginPath(); let wx=(Date.now()*0.002+i*45)%W; let wy=waterY+Math.sin(wx*0.025)*1.5; ctx.moveTo(wx-18,wy); ctx.lineTo(wx+20,wy+Math.sin(wx)*0.5); ctx.strokeStyle="#e6fbffbb"; ctx.lineWidth=1.1; ctx.stroke(); }
+            for(let f of fishes) drawFish(f);
+            ctx.fillStyle="#c0a56b"; ctx.beginPath(); ctx.ellipse(leaf.x, leaf.y, leaf.size*0.6, leaf.size*0.4,0,0,Math.PI*2); ctx.fill();
+            if(petalFall && Math.random()<0.2) { ctx.fillStyle = "#ffcfbfaa"; ctx.beginPath(); ctx.ellipse(Math.random()*W, waterY-20+Math.sin(Date.now())*4, 2, 3, 0, 0, Math.PI*2); ctx.fill(); }
+            for(let i=0;i<egrets;i++) drawEgret(45+i*28, waterY-6);
+            for(let c of clouds) drawCloud(c);
+            if(dragging && powerLine.active && predictedPath.length > 0) {
+                ctx.save(); ctx.beginPath(); ctx.setLineDash([6, 8]); ctx.lineWidth=2.8; ctx.strokeStyle="#fffde0";
+                for(let i=0;i<predictedPath.length-1;i++) { let p1=predictedPath[i], p2=predictedPath[i+1]; if(p1&&p2) { ctx.beginPath(); ctx.moveTo(p1.x,p1.y); ctx.lineTo(p2.x,p2.y); ctx.stroke(); if(p1.isBounce) { ctx.beginPath(); ctx.arc(p1.x, p1.y-2, 6, 0, Math.PI*2); ctx.fillStyle = "#ffffaadd"; ctx.fill(); ctx.fillStyle = "#dd9955"; ctx.font = "bold 14px monospace"; ctx.fillText(p1.bounceNum+"跳", p1.x-8, p1.y-11); } } }
+                ctx.setLineDash([]); ctx.restore();
+            }
+            drawStone(stone.x, stone.y);
+            if(dragging && powerLine.active) {
+                ctx.beginPath(); ctx.moveTo(powerLine.fromX,powerLine.fromY); ctx.lineTo(powerLine.toX,powerLine.toY); ctx.strokeStyle="#ffffff"; ctx.lineWidth=3.2; ctx.stroke();
+                ctx.beginPath(); ctx.arc(powerLine.toX,powerLine.toY,10,0,Math.PI*2); ctx.fillStyle="#ffffddcc"; ctx.fill();
+            }
+            for(let r of ripples) { ctx.beginPath(); ctx.arc(r.x, r.y, r.radius, 0, Math.PI*2); ctx.strokeStyle = `rgba(255,250,210,${r.alpha})`; ctx.lineWidth = 1.5; ctx.stroke(); }
+            for(let s of splashes) { ctx.fillStyle = `rgba(255,250,215,${Math.min(1, s.life/12)})`; ctx.beginPath(); ctx.arc(s.x, s.y, s.size * 0.7, 0, Math.PI*2); ctx.fill(); }
+            for(let f of featherParticles) { ctx.fillStyle = `rgba(210,180,140,${f.life/20})`; ctx.beginPath(); ctx.ellipse(f.x, f.y, 2.5, 1.2, 0, 0, Math.PI*2); ctx.fill(); }
+            if(stone.showBounce>0) { ctx.font = `500 ${24+(30-stone.bounceTimer)/5}px "Times New Roman"`; ctx.fillStyle = `rgba(255,248,205,0.95)`; ctx.fillText(`${stone.showBounce}`, stone.x-10, stone.y-20); }
+            if(!stone.active && !dragging) { ctx.beginPath(); ctx.arc(stone.x, stone.y, 14, 0, Math.PI*2); ctx.strokeStyle = "#f5efdfbb"; ctx.lineWidth = 0.9; ctx.stroke(); }
+            for(let b of birds) drawBird(b);
+        }
+
+        const logDiv = document.getElementById('gentleLog');
+        function setLog(msg) { if(logDiv) { logDiv.innerHTML = msg; logDiv.style.opacity = "1"; setTimeout(() => { if(logDiv.innerHTML === msg) logDiv.style.opacity = "0.7"; }, 2800); } }
+
+        function getCoords(e) {
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = canvas.width/rect.width, scaleY = canvas.height/rect.height;
+            let cx,cy;
+            if(e.touches) { cx=e.touches[0].clientX; cy=e.touches[0].clientY; }
+            else { cx=e.clientX; cy=e.clientY; }
+            return { mx: Math.min(Math.max((cx-rect.left)*scaleX,0),W), my: Math.min(Math.max((cy-rect.top)*scaleY,0),H) };
+        }
+        function onStart(e) { if(tutorialActive) return; e.preventDefault(); if(stone.active) return; let {mx,my}=getCoords(e); if(Math.hypot(mx-stone.x,my-stone.y)<45) { dragging=true; powerLine.active=true; powerLine.fromX=stone.x; powerLine.fromY=stone.y; powerLine.toX=mx; powerLine.toY=my; predictedPath = computePredictedPath(stone.x,stone.y,mx,my); } }
+        function onMove(e) { if(tutorialActive || !dragging) return; e.preventDefault(); let {mx,my}=getCoords(e); powerLine.toX=mx; powerLine.toY=my; predictedPath = computePredictedPath(stone.x,stone.y,mx,my); }
+        function onEnd(e) { if(tutorialActive || !dragging) return; e.preventDefault(); let {mx,my}=getCoords(e); dragging=false; powerLine.active=false; shootStone(mx,my); predictedPath=[]; }
+
+        canvas.addEventListener('mousedown',onStart); window.addEventListener('mousemove',onMove); window.addEventListener('mouseup',onEnd);
+        canvas.addEventListener('touchstart',onStart,{passive:false}); window.addEventListener('touchmove',onMove,{passive:false}); window.addEventListener('touchend',onEnd);
+        document.getElementById('showTutorialBtn').addEventListener('click', startTutorial);
+        
+        function animate() {
+            if(!tutorialActive) {
+                updatePhysics();
+                checkStoneHitWorld();
+                updateClouds();
+                updateLeaf();
+                updateBirds();
+                updateFish();
+                updateEffects();
+            }
+            draw();
+            requestAnimationFrame(animate);
+        }
+        
+        initClouds();
+        resetStone();
+        updateHiddenGrowth();
+        lastBirdSpawn = Date.now();
+        lastFishSpawn = Date.now();
+        for(let i=0;i<5;i++) setTimeout(() => spawnFish(), i*600);
+        setTimeout(()=>{ if(birds.length<2) { spawnBird(); spawnBird(); } }, 300);
+        animate();
+    })();
+</script>
+</body>
+</html>
